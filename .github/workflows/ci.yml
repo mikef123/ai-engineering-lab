@@ -11,10 +11,11 @@ defaults:
 jobs:
   validate:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
 
-            - uses: astral-sh/setup-uv@v5
+      - uses: astral-sh/setup-uv@v5
         with:
           enable-cache: false
 
@@ -26,9 +27,14 @@ jobs:
 
       - name: Smoke test - el servidor arranca y /health responde
         run: |
-          uv run uvicorn app.main:app --port 8000 &
+          uv run uvicorn app.main:app --port 8000 > uvicorn.log 2>&1 &
           for i in $(seq 1 15); do
-            curl -sf http://localhost:8000/health && exit 0
+            if curl -sf http://localhost:8000/health; then
+              pkill -f "uvicorn app.main:app" || true
+              exit 0
+            fi
             sleep 1
           done
+          cat uvicorn.log
+          pkill -f "uvicorn app.main:app" || true
           exit 1
