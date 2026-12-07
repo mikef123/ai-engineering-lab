@@ -1,0 +1,32 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+defaults:
+  run:
+    working-directory: project
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v5
+
+      - name: Instalar dependencias
+        run: uv sync --group dev
+
+      - name: Validar estructura y servicio (tests, sin API key)
+        run: uv run pytest -v
+
+      - name: Smoke test - el servidor arranca y /health responde
+        run: |
+          uv run uvicorn app.main:app --port 8000 &
+          for i in $(seq 1 15); do
+            curl -sf http://localhost:8000/health && exit 0
+            sleep 1
+          done
+          exit 1
